@@ -1,93 +1,103 @@
 import asyncio
 import json
 import os
-import random
 import subprocess
 from datetime import date
 from pathlib import Path
 
 import edge_tts
 
-# 🇮🇳 AMAR VEER BHARAT BOT
-
-CHANNEL_NAME = "Amar Veer Bharat"
-VIDEO_LENGTH = 60
-VOICE = "hi-IN-MadhurNeural"
-
 OUTPUT = Path("output")
 OUTPUT.mkdir(exist_ok=True)
 
+VOICE = "hi-IN-MadhurNeural"
 
-def choose_hero():
-    with open("heroes.json", "r", encoding="utf-8") as file:
-        heroes = json.load(file)
 
-    if len(heroes) < 60:
-        raise ValueError(
-            "60 दिनों के लिए 60 कहानियाँ चाहिए।"
-        )
+def get_hero():
+    with open("heroes.json", encoding="utf-8") as f:
+        heroes = json.load(f)
 
-    start_date = date.fromisoformat(
-        os.environ["START_DATE"]
+    start = date.fromisoformat(
+        os.environ.get("START_DATE", "2026-12-27")
     )
 
-    day = (date.today() - start_date).days
+    day = (date.today() - start).days
 
-    if day < 0 or day >= 60:
-        raise ValueError(
-            "60 दिनों की अवधि अभी शुरू नहीं हुई या पूरी हो गई।"
-        )
+    if day < 0 or day >= len(heroes):
+        raise ValueError("इस दिन की कहानी उपलब्ध नहीं है")
 
     return heroes[day]
 
 
-async def create_voice(script):
+async def make_voice(script):
     audio = OUTPUT / "voice.mp3"
 
-    communicate = edge_tts.Communicate(
+    await edge_tts.Communicate(
         script,
         VOICE,
         rate="-5%"
-    )
-
-    await communicate.save(str(audio))
+    ).save(str(audio))
 
     return audio
 
 
-def create_video(audio):
+def make_video(hero, audio):
     video = OUTPUT / "short.mp4"
 
+    # स्क्रीन पर दिखने वाला टेक्स्ट
+    title = OUTPUT / "title.txt"
+    title.write_text(
+        "अमर वीर भारत\n\n"
+        + hero["name"]
+        + "\n\nवीरों की गाथा\nभारत का गौरव",
+        encoding="utf-8"
+    )
+
+    font = (
+        "/usr/share/fonts/truetype/noto/"
+        "NotoSansDevanagari-Regular.ttf"
+    )
+
+    text_filter = (
+        f"drawtext=fontfile={font}:"
+        f"textfile={title}:"
+        "fontcolor=white:"
+        "fontsize=48:"
+        "line_spacing=20:"
+        "x=(w-text_w)/2:"
+        "y=(h-text_h)/2:"
+        "box=1:"
+        "boxcolor=black@0.5:"
+        "boxborderw=20"
+    )
+
     command = [
-        "ffmpeg",
-        "-y",
+        "ffmpeg", "-y",
         "-f", "lavfi",
-        "-i", "color=c=0x14263d:s=720x1280:r=25",
+        "-i", "color=c=0x163b35:s=720x1280:r=25",
         "-i", str(audio),
-        "-t", str(VIDEO_LENGTH),
+        "-vf", text_filter,
         "-c:v", "libx264",
         "-pix_fmt", "yuv420p",
         "-c:a", "aac",
         "-shortest",
+        "-movflags", "+faststart",
         str(video)
     ]
 
     subprocess.run(command, check=True)
 
-    return video
+    print("Video ready:", video)
 
 
 async def main():
-    hero = choose_hero()
+    hero = get_hero()
 
-    print("🇮🇳 AMAR VEER BHARAT")
     print("आज के वीर:", hero["name"])
 
-    audio = await create_voice(hero["script"])
+    audio = await make_voice(hero["script"])
 
-    video = create_video(audio)
-
-    print("✅ Video तैयार:", video)
+    make_video(hero, audio)
 
 
 if __name__ == "__main__":
