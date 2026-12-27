@@ -3,7 +3,7 @@ name: Amar Veer Bharat Daily Bot
 on:
   workflow_dispatch:
   schedule:
-    - cron: '30 4 * * *'
+    - cron: '30 11 * * *'
 
 jobs:
   create-video:
@@ -19,14 +19,16 @@ jobs:
           python-version: '3.11'
 
       - name: Install FFmpeg
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
 
       - name: Install Python Libraries
         run: pip install -r requirements.txt
 
       - name: Generate Video
         env:
-          START_DATE: '2026-12-28'
+          START_DATE: '2026-12-27'
         run: python bot.py
 
       - name: Save Video
