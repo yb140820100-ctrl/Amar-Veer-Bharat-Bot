@@ -18,10 +18,10 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install FFmpeg
+      - name: Install FFmpeg and Hindi Fonts
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          sudo apt-get install -y ffmpeg fonts-noto-core
 
       - name: Install Python Libraries
         run: pip install -r requirements.txt
@@ -36,3 +36,4 @@ jobs:
         with:
           name: amar-veer-bharat-short
           path: output/short.mp4
+          if-no-files-found: error
